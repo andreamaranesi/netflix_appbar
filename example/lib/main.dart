@@ -1,238 +1,192 @@
 import 'package:flutter/material.dart';
 import 'package:netflix_appbar/netflix_appbar.dart';
-import 'package:netflix_appbar_example/common/app.dart';
-import 'package:netflix_appbar_example/common/styles.dart';
-import 'package:netflix_appbar_example/widgets/about_us.dart';
-import 'package:netflix_appbar_example/widgets/movies.dart';
-import 'package:netflix_appbar_example/widgets/tvseries.dart';
-import 'package:provider/provider.dart';
 
-void main() {
-  runApp(MyApp());
-}
+import 'catalog.dart';
+import 'widgets/browse_page.dart';
+import 'widgets/genre_picker.dart';
 
-class MyApp extends StatelessWidget {
+void main() => runApp(const ExampleApp());
+
+class ExampleApp extends StatelessWidget {
+  const ExampleApp({super.key});
+
   @override
   Widget build(BuildContext context) {
-    app _app = new app();
-    return ChangeNotifierProvider<app>.value(
-        value: _app,
-        child: Consumer<app>(builder: (context, value, child) {
-          return MaterialApp(
-              debugShowCheckedModeBanner: false,
-              theme: buildLightTheme(),
-              darkTheme: buildDarkTheme(),
-              home: MyHomePage(context));
-        }));
-  }
-}
-
-class MyHomePage extends StatefulWidget {
-  MyHomePage(this.context);
-
-  BuildContext context;
-
-  @override
-  _MyHomePageState createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  bool firstTime = true;
-
-  static app provider;
-
-  @override
-  void initState() {
-    super.initState();
-
-    var movies = new Movies();
-    var tv = new Tv();
-
-    titles.add(new DrTextTransitionTitleObject("Movies", "movies", movies,
-        header: switchHeader("movies")));
-    titles.add(new DrTextTransitionTitleObject("Tv Series", "tv", tv,
-        newTitles: tvTitles, header: switchHeader("movies")));
-    titles.add(new DrTextTransitionTitleObject("About Me", "about", AboutUs()));
-
-    tvTitles.add(new DrTextTransitionTitleObject(
-      "Tv Series",
-      "tv",
-      tv,
-      newTitles: titles,
-      header: switchHeader("tv"),
-      overrideAction: (){
-        showDialog(
-            context: NetflixAppBar.getContext(),
-            builder: (BuildContext context) {
-              return AlertDialog(
-                title: Text("Overrided Action"),
-                actions: <Widget>[
-                  FlatButton(
-                    child: Text(
-                      "OK",
-                      style: TextStyle(color: Theme.of(context).primaryColor),
-                    ),
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                    },
-                  )
-                ],
-              );
-            });
-      }
-    ));
-    tvTitles.add(new DrTextTransitionTitleObject("Movies", "movies", movies,
-        newTitles: titles, paddingLeft: 30));
-  }
-
-  Widget switchHeader(String slug) {
-    Widget rightWidget = Flexible(
-      child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.search,
-              color: Colors.white,
-              size: 30,
+    return MaterialApp(
+      title: 'Netflix AppBar',
+      debugShowCheckedModeBanner: false,
+      themeMode: ThemeMode.dark,
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFFE50914),
+          brightness: Brightness.dark,
+          surface: Colors.black,
+        ),
+        scaffoldBackgroundColor: Colors.black,
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(42),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(4),
             ),
-            SizedBox(
-              width: 20,
+            textStyle: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
             ),
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.white, width: 1),
-                shape: BoxShape.rectangle,
-                image: DecorationImage(
-                    image: NetworkImage(
-                        'https://upload.wikimedia.org/wikipedia/commons/0/0b/Netflix-avatar.png'),
-                    fit: BoxFit.fill),
-              ),
-            )
-          ]),
+          ),
+        ),
+      ),
+      home: const HomeScreen(),
     );
+  }
+}
 
-    Widget mainTitle = Flexible(
-        child: ListenableProvider.value(
-            value: Provider.of<app>(widget.context, listen: true),
-            child: Consumer<app>(builder: (context, value, child) {
-              return AnimatedDefaultTextStyle(
-                  duration: Duration(milliseconds: 200),
-                  style: TextStyle(
-                      color: Colors.white, fontSize: 20, fontFamily: "Dr3"),
-                  child: Text(value.currentTitle.toString()));
-            })));
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
 
-    Widget header = Container(
-      height: headerHeight,
-      child: Flex(
-        direction: Axis.horizontal,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(
-              child: Row(mainAxisAlignment: MainAxisAlignment.start, children: [
-                Padding(
-                    child: CircleAvatar(
-                      backgroundColor: Colors.transparent,
-                      child: Image.asset(
-                        "assets/images/logo.png",
-                      ),
-                    ),
-                    padding: EdgeInsets.only(right: 10)),
-                mainTitle,
-              ])),
-          rightWidget
-        ],
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final _controller = NetflixAppBarController();
+
+  /// The genre picked inside each tab, `null` for "All Categories".
+  final _genres = <String, String?>{};
+  int _navIndex = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickGenre(BuildContext context, String tabId) async {
+    final picked = await showGenrePicker(context, selected: _genres[tabId]);
+    if (picked == null || !mounted) return;
+    if (picked.isEmpty) {
+      // "Home" closes the category, like in the real app.
+      _controller.goHome();
+      return;
+    }
+    setState(() => _genres[tabId] = picked);
+    _controller.select(tabId);
+  }
+
+  /// Tints the bar with the hero artwork of each page.
+  static Color _tintFor(String seed) =>
+      Color.lerp(showsFor(seed).first.colors.last, Colors.black, 0.35)!;
+
+  Widget _page(String tabId, {bool series = false}) {
+    final seed = '$tabId-${_genres[tabId] ?? 'all'}';
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 350),
+      child: BrowsePage(key: ValueKey(seed), seed: seed, series: series),
+    );
+  }
+
+  NetflixTab _genreChip(String tabId) => NetflixTab(
+    id: '$tabId-genre',
+    label: _genres[tabId] ?? 'All Categories',
+    showDropdownIcon: true,
+    onPressed: (context) => _pickGenre(context, tabId),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return NetflixAppBar(
+      controller: _controller,
+      homeTint: _tintFor('home-all'),
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: Image.asset('assets/images/logo.png', width: 30, height: 30),
+      ),
+      titleBuilder: (context, tab) => Text(tab?.label ?? 'For You'),
+      actions: [
+        IconButton(
+          tooltip: 'Cast',
+          icon: const Icon(Icons.cast_rounded),
+          onPressed: () {},
+        ),
+        IconButton(
+          tooltip: 'Downloads',
+          icon: const Icon(Icons.file_download_outlined),
+          onPressed: () {},
+        ),
+        IconButton(
+          tooltip: 'Search',
+          icon: const Icon(Icons.search_rounded),
+          onPressed: () {},
+        ),
+      ],
+      homeBuilder: (_) => _page('home'),
+      tabs: [
+        NetflixTab(
+          id: 'tv',
+          label: 'TV Shows',
+          tint: _tintFor('tv-${_genres['tv'] ?? 'all'}'),
+          builder: (_) => _page('tv', series: true),
+          subTabs: [_genreChip('tv')],
+        ),
+        NetflixTab(
+          id: 'movies',
+          label: 'Movies',
+          tint: _tintFor('movies-${_genres['movies'] ?? 'all'}'),
+          builder: (_) => _page('movies'),
+          subTabs: [_genreChip('movies')],
+        ),
+        NetflixTab(
+          id: 'categories',
+          label: 'Categories',
+          showDropdownIcon: true,
+          onPressed: (context) => _pickGenre(context, 'movies'),
+        ),
+      ],
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          backgroundColor: const Color(0xF2121212),
+          indicatorColor: Colors.transparent,
+          height: 64,
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: states.contains(WidgetState.selected)
+                  ? Colors.white
+                  : Colors.white54,
+            ),
+          ),
+          iconTheme: WidgetStateProperty.resolveWith(
+            (states) => IconThemeData(
+              color: states.contains(WidgetState.selected)
+                  ? Colors.white
+                  : Colors.white54,
+            ),
+          ),
+        ),
+        child: NavigationBar(
+          selectedIndex: _navIndex,
+          onDestinationSelected: (i) => setState(() => _navIndex = i),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.video_library_outlined),
+              selectedIcon: Icon(Icons.video_library_rounded),
+              label: 'New & Hot',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.account_circle_outlined),
+              selectedIcon: Icon(Icons.account_circle),
+              label: 'My List',
+            ),
+          ],
+        ),
       ),
     );
-    switch (slug) {
-      case "tv":
-        return Container(
-          height: headerHeight,
-          child: Flex(
-            direction: Axis.horizontal,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                  child: Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        Padding(
-                            child: CircleAvatar(
-                              backgroundColor: Colors.transparent,
-                              child: GestureDetector(
-                                child: Icon(Icons.arrow_back_rounded,
-                                    color: Colors.white),
-                                onTap: () {
-                                  NetflixAppBar.goBack();
-                                },
-                              ),
-                            ),
-                            padding: EdgeInsets.only(right: 10)),
-                        mainTitle
-                      ])),
-              rightWidget,
-            ],
-          ),
-        );
-        break;
-      default:
-        return header;
-    }
-  }
-
-  double headerHeight = 85;
-  String currentSlug = "movies";
-
-  List<DrTextTransitionTitleObject> titles = new List();
-  List<DrTextTransitionTitleObject> tvTitles = new List();
-  NetflixAppBar instance;
-
-  @override
-  Widget build(BuildContext context) {
-    int milliseconds = 700;
-
-    if (provider == null)
-      provider = Provider.of<app>(widget.context, listen: false);
-
-    TextStyle titleStyles = const TextStyle(
-        fontFamily: "Dr1",
-        color: Colors.white,
-        fontSize: 18,
-        fontWeight: FontWeight.bold);
-
-    instance = NetflixAppBar(
-      titles,
-      milliseconds,
-      header: switchHeader(this.currentSlug),
-      headerHeight: headerHeight,
-      initialOpacity: 0,
-      maxOpacity: 1,
-      titlePaddingLeft: 15,
-      titlePaddingRight: 10,
-      dumping: 100,
-      titleStyles: titleStyles,
-      titleActiveFontSize: 21,
-      appBarColor: Colors.black,
-      background: Colors.black,
-      onScreenChange:
-          (ScrollController controller, String slug, NetflixAppBar instance) {
-        print("Controller received correctly \n We are on $slug screen");
-        this.currentSlug = slug;
-        this.instance = NetflixAppBar.getInstance();
-        var newTitles = this.instance.titles;
-
-        provider.setTitle(newTitles[0].name);
-
-        /*new Timer(Duration(milliseconds: 500), () {
-          this.instance.titles[0].primaryStyle = new TextStyle(
-              fontSize: 18, fontFamily: "Dr1", fontWeight: FontWeight.bold);
-          NetflixAppBar.notify();
-        });*/
-      },
-    );
-    return instance;
   }
 }
